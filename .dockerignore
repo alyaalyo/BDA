@@ -3,3 +3,5 @@
 !requirements.txt
 !pipeline.py
 !config.json
+!requirements-compose.txt
+!publish_metrics.py

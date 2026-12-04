@@ -1,0 +1,26 @@
+name: Tests and image build
+
+on:
+  push:
+
+permissions:
+  contents: read
+
+jobs:
+  test-and-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: 'requirements*.txt'
+      - name: Install test dependencies
+        run: python -m pip install -r requirements-dev.txt
+      - name: Run tests
+        run: python -m pytest -q
+      - name: Validate Compose configuration
+        run: docker compose config --quiet
+      - name: Build pipeline image
+        run: docker build --tag "bda-churn:${GITHUB_SHA}" .

@@ -1,54 +1,47 @@
-# Архитектура конвейера
+# Архитектура конвейера оттока
 
 ```mermaid
 flowchart TD
-    subgraph Sources["Слой данных · data/"]
-        PARQUET["processed/features.parquet"]
-        LABELS["out/reference/churn_truth.csv"]
-        SNAPSHOT["out/raw/dictionaries/subscribers_snapshot_*.csv"]
-        CDR["out/raw/cdr и out/late_delivery/cdr"]
+    subgraph Sources["Источники данных"]
+        DRIVE["Google Drive remote"]
+        PARQUET["DVC · data/features.parquet"]
+        SNAPSHOT["Снимок активных абонентов"]
+        CDR["CDR raw и late_delivery"]
+        LABELS["CSV с метками оттока"]
+        DRIVE <-->|"dvc pull / dvc push после настройки"| PARQUET
     end
 
-    CONFIG["config.json"] --> RUN["run_pipeline: выбор источников и проверка хешей"]
-    PARQUET -. "при наличии" .-> RUN
-    LABELS --> RUN
-    SNAPSHOT -. "если нет Parquet" .-> RUN
-    CDR -. "если нет Parquet" .-> RUN
-
-    subgraph Pipeline["Слой обработки · pipeline.py"]
-        BUILD["build_features: активные абоненты и агрегация CDR до среза"]
-        LOAD["load_data: объединение по subscriber_key"]
-        PREP["preprocess: стратификация, заполнение пропусков, StandardScaler"]
-        TRAIN["train_model: обучение Random Forest"]
-        EVAL["evaluate: ROC-AUC, F1, precision, recall"]
-        SAVE["save_artifacts: подготовка файлов и публикация манифеста"]
-        BUILD --> LOAD
-        LOAD --> PREP
-        PREP -->|"train"| TRAIN
-        PREP -->|"validation и test"| EVAL
-        TRAIN --> EVAL
-        PREP -->|"скейлер и порядок признаков"| SAVE
-        TRAIN -->|"модель"| SAVE
-        EVAL -->|"метрики"| SAVE
+    subgraph Pipeline["Compose · pipeline"]
+        BUILD["Агрегация событий CDR до среза"]
+        CHECK["Хеш входов, настроек и кода"]
+        JOIN["Объединение по subscriber_key и проверка данных"]
+        SPLIT["Стратифицированное разбиение 60 / 20 / 20"]
+        SCALE["StandardScaler обучается на train"]
+        TRAIN["Random Forest обучается на train"]
+        EVAL["ROC-AUC, F1, precision и recall на validation и test"]
+        SAVE["Сохранение артефактов и манифеста"]
+        EXPORT["Проверка файлов и запись метрик"]
+        BUILD --> JOIN --> SPLIT --> SCALE --> TRAIN --> EVAL --> SAVE
     end
 
-    RUN -->|"готовый Parquet и метки"| LOAD
-    RUN -->|"снимок и разделы CDR"| BUILD
-    RUN -->|"метки при восстановлении из CDR"| LOAD
-    RUN -->|"совпали хеши"| REUSE["Пропуск обучения"]
+    PARQUET --> CHECK
+    LABELS --> CHECK
+    SNAPSHOT -.->|"Если нет Parquet"| CHECK
+    CDR -.->|"Если нет Parquet"| CHECK
+    CHECK -->|"Готовый Parquet"| JOIN
+    CHECK -->|"Восстановление из CDR"| BUILD
+    CHECK -->|"Хеш совпал, файлы целы"| EXPORT
 
-    subgraph Storage["Слой хранения · artifacts/"]
-        FILES["best_model.pkl · scaler.pkl · features.json · metrics.json"]
-        MANIFEST["manifest.json"]
-        LOG["pipeline.log"]
+    subgraph Storage["Файлы и аналитика"]
+        MODEL["artifacts · best_model.pkl, scaler.pkl, features.json"]
+        METRICS["artifacts · metrics.json и manifest.json"]
+        DB["Compose · db · PostgreSQL model_runs"]
+        BI["Compose · bi · Grafana"]
     end
-
-    SAVE --> FILES
-    FILES --> MANIFEST
-    MANIFEST -. "сверка при следующем запуске" .-> RUN
-    RUN --> LOG
-    REUSE --> LOG
-    SAVE --> LOG
+    SAVE --> MODEL
+    SAVE --> METRICS --> EXPORT --> DB --> BI
+    MODEL --> EXPORT
+    METRICS -.->|"Сверка при повторном запуске"| CHECK
 ```
 
-При запуске в Docker каталог данных подключается в `/app/data`, а артефакты и журнал записываются в `/app/artifacts`. Оба пути соответствуют каталогам на хосте, указанным в команде запуска.
+Git хранит код, конфигурацию и DVC-указатель. DVC хранит содержимое Parquet в локальном кэше и поддерживает перенос в Google Drive. PostgreSQL хранит агрегированные метрики по хешу запуска. Grafana читает их из PostgreSQL. База должна пройти healthcheck до запуска пайплайна, а Grafana запускается после успешной записи метрик.

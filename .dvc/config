@@ -1,0 +1,4 @@
+[core]
+    remote = gdrive
+['remote "gdrive"']
+    url = gdrive://REPLACE_WITH_GOOGLE_DRIVE_FOLDER_ID

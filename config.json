@@ -1,6 +1,6 @@
 {
   "data": {
-    "features_path": "data/processed/features.parquet",
+    "features_path": "data/features.parquet",
     "churn_path": "data/out/reference/churn_truth.csv",
     "raw_root": "data/out",
     "cutoff_date": "2025-11-15",

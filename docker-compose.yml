@@ -1,0 +1,51 @@
+services:
+  pipeline:
+    build: .
+    entrypoint: ["/bin/sh", "-ec"]
+    command: ["python pipeline.py --config config.json && python publish_metrics.py --config config.json"]
+    environment:
+      PGHOST: db
+      PGDATABASE: churn
+      PGUSER: churn
+      PGPASSWORD: churn-dev
+    volumes:
+      - ./data:/app/data:ro
+      - ./artifacts:/app/artifacts
+    depends_on:
+      db:
+        condition: service_healthy
+
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: churn
+      POSTGRES_USER: churn
+      POSTGRES_PASSWORD: churn-dev
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "churn", "-d", "churn"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+      - ./deploy/db/01-metrics.sql:/docker-entrypoint-initdb.d/01-metrics.sql:ro
+
+  bi:
+    image: grafana/grafana:12.4.0
+    environment:
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_AUTH_DISABLE_LOGIN_FORM: "true"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_USERS_ALLOW_SIGN_UP: "false"
+    ports:
+      - "127.0.0.1:${BI_PORT:-3300}:3000"
+    volumes:
+      - ./deploy/grafana:/etc/grafana/provisioning:ro
+      - ./deploy/dashboards:/var/lib/grafana/dashboards:ro
+    depends_on:
+      pipeline:
+        condition: service_completed_successfully
+
+volumes:
+  pg_data:

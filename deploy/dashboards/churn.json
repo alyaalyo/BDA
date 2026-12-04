@@ -1,0 +1,201 @@
+{
+  "uid": "churn-metrics",
+  "title": "Метрики модели оттока",
+  "schemaVersion": 39,
+  "editable": false,
+  "timezone": "browser",
+  "panels": [
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "ROC-AUC",
+      "datasource": {
+        "type": "postgres",
+        "uid": "bda-postgres"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 6,
+        "h": 5
+      },
+      "fieldConfig": {
+        "defaults": {
+          "decimals": 4,
+          "min": 0,
+          "max": 1
+        },
+        "overrides": []
+      },
+      "options": {
+        "textMode": "value_and_name",
+        "colorMode": "none",
+        "graphMode": "none"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "postgres",
+            "uid": "bda-postgres"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT (metrics->>'val_auc')::double precision AS \"Validation\", (metrics->>'test_auc')::double precision AS \"Test\" FROM model_runs ORDER BY recorded_at DESC, fingerprint DESC LIMIT 1"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "F1",
+      "datasource": {
+        "type": "postgres",
+        "uid": "bda-postgres"
+      },
+      "gridPos": {
+        "x": 6,
+        "y": 0,
+        "w": 6,
+        "h": 5
+      },
+      "fieldConfig": {
+        "defaults": {
+          "decimals": 4,
+          "min": 0,
+          "max": 1
+        },
+        "overrides": []
+      },
+      "options": {
+        "textMode": "value_and_name",
+        "colorMode": "none",
+        "graphMode": "none"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "postgres",
+            "uid": "bda-postgres"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT (metrics->>'val_f1')::double precision AS \"Validation\", (metrics->>'test_f1')::double precision AS \"Test\" FROM model_runs ORDER BY recorded_at DESC, fingerprint DESC LIMIT 1"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "Precision",
+      "datasource": {
+        "type": "postgres",
+        "uid": "bda-postgres"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 6,
+        "h": 5
+      },
+      "fieldConfig": {
+        "defaults": {
+          "decimals": 4,
+          "min": 0,
+          "max": 1
+        },
+        "overrides": []
+      },
+      "options": {
+        "textMode": "value_and_name",
+        "colorMode": "none",
+        "graphMode": "none"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "postgres",
+            "uid": "bda-postgres"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT (metrics->>'val_precision')::double precision AS \"Validation\", (metrics->>'test_precision')::double precision AS \"Test\" FROM model_runs ORDER BY recorded_at DESC, fingerprint DESC LIMIT 1"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "Recall",
+      "datasource": {
+        "type": "postgres",
+        "uid": "bda-postgres"
+      },
+      "gridPos": {
+        "x": 18,
+        "y": 0,
+        "w": 6,
+        "h": 5
+      },
+      "fieldConfig": {
+        "defaults": {
+          "decimals": 4,
+          "min": 0,
+          "max": 1
+        },
+        "overrides": []
+      },
+      "options": {
+        "textMode": "value_and_name",
+        "colorMode": "none",
+        "graphMode": "none"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "postgres",
+            "uid": "bda-postgres"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT (metrics->>'val_recall')::double precision AS \"Validation\", (metrics->>'test_recall')::double precision AS \"Test\" FROM model_runs ORDER BY recorded_at DESC, fingerprint DESC LIMIT 1"
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "type": "table",
+      "title": "История запусков",
+      "datasource": {
+        "type": "postgres",
+        "uid": "bda-postgres"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 5,
+        "w": 24,
+        "h": 10
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "postgres",
+            "uid": "bda-postgres"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT recorded_at AS \"Время\", left(fingerprint, 12) AS \"Запуск\", (metrics->>'n_test')::int AS \"Строк test\", round((metrics->>'test_auc')::numeric, 4) AS \"Test ROC-AUC\", round((metrics->>'test_f1')::numeric, 4) AS \"Test F1\" FROM model_runs ORDER BY recorded_at DESC, fingerprint DESC LIMIT 30"
+        }
+      ]
+    }
+  ]
+}
